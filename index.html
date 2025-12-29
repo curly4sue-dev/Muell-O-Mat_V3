@@ -31,27 +31,22 @@
             margin: 15px auto; 
             border-left: 10px solid #555; 
             box-shadow: 0 8px 20px rgba(0,0,0,0.6); 
-            transition: transform 0.2s;
         }
-        .card:hover { transform: scale(1.03); }
         .Restabfall { border-color: #777; }
         .Bioabfall { border-color: #8b4513; }
         .Altpapier { border-color: #007bff; }
         .Wertstofftonne, .gelberSack { border-color: #ffd700; color: #ffd700; }
-        h1 { color: #4caf50; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); font-size: 2.2em; margin-bottom: 10px; }
+        h1 { color: #4caf50; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
         select { 
             background: #333; color: white; padding: 12px; border-radius: 8px; 
             border: 1px solid #4caf50; font-size: 1em; width: 100%; margin-bottom: 10px; cursor: pointer;
         }
         .upload-area { margin-bottom: 25px; font-size: 0.85em; }
         input[type="file"] { display: none; }
-        .custom-file-upload, .delete-btn { cursor: pointer; text-decoration: none; padding: 5px 10px; border-radius: 5px; transition: 0.3s; }
-        .custom-file-upload { color: #4caf50; border: 1px solid #4caf50; }
-        .custom-file-upload:hover { background: #4caf50; color: white; }
-        .delete-btn { color: #ff4444; border: 1px solid #ff4444; margin-left: 10px; }
-        .delete-btn:hover { background: #ff4444; color: white; }
+        .custom-file-upload, .delete-btn { cursor: pointer; padding: 5px 10px; border-radius: 5px; border: 1px solid; }
+        .custom-file-upload { color: #4caf50; border-color: #4caf50; }
+        .delete-btn { color: #ff4444; border-color: #ff4444; margin-left: 10px; }
         .date { font-size: 1.3em; font-weight: bold; }
-        .days { font-size: 1em; opacity: 0.8; margin-top: 8px; }
         .urgent { color: #ff4444; font-weight: bold; animation: blink 1s infinite; }
         @keyframes blink { 50% { opacity: 0.4; } }
     </style>
@@ -64,19 +59,30 @@
             <label class="custom-file-upload"><input type="file" id="fileInput" accept=".ics">+ Kalender</label>
             <span class="delete-btn" onclick="clearData()">× Reset</span>
         </div>
-        <div id="app">Lade deine Termine...</div>
+        <div id="app">Lade...</div>
     </div>
 
     <script>
+        // Die Standard-Straßen, die IMMER da sind
         const defaultData = {
             "Niedersachsenstraße": [
                 { date: "2026-01-02", type: "Bioabfall" }, { date: "2026-01-07", type: "Restabfall" },
                 { date: "2026-01-14", type: "Bioabfall" }, { date: "2026-01-15", type: "Wertstofftonne" },
-                { date: "2026-01-20", type: "Altpapier" }, { date: "2026-01-21", type: "Restabfall" }
+                { date: "2026-01-20", type: "Altpapier" }, { date: "2026-01-21", type: "Restabfall" },
+                { date: "2026-01-28", type: "Bioabfall" }, { date: "2026-02-04", type: "Restabfall" }
+            ],
+            "Crojegarten": [
+                { date: "2026-01-05", type: "Bioabfall" }, { date: "2026-01-12", type: "Restabfall" },
+                { date: "2026-01-19", type: "Altpapier" }, { date: "2026-01-19", type: "Wertstofftonne" }
             ]
         };
 
+        // Lade gespeicherte Daten ODER nimm die Standard-Daten
         let streetData = JSON.parse(localStorage.getItem('gunnarsMuellDaten')) || defaultData;
+        
+        // Sicherstellen, dass die Standard-Straßen immer existieren, auch nach Reset
+        Object.assign(streetData, defaultData);
+
         const select = document.getElementById('streetSelect');
 
         function updateDropdown() {
@@ -84,19 +90,24 @@
             select.innerHTML = "";
             Object.keys(streetData).forEach(street => {
                 const opt = document.createElement('option');
-                opt.value = street; opt.innerHTML = street;
+                opt.value = street;
+                opt.innerHTML = street;
                 select.appendChild(opt);
             });
-            if (lastSelected && streetData[lastSelected]) select.value = lastSelected;
+            if (lastSelected && streetData[lastSelected]) {
+                select.value = lastSelected;
+            }
             render();
         }
 
-        function saveSelection() { localStorage.setItem('lastStreet', select.value); }
+        function saveSelection() {
+            localStorage.setItem('lastStreet', select.value);
+        }
 
         function clearData() {
-            if(confirm("Alles löschen, Gunnar? Dann sind deine Importe weg!")) {
-                localStorage.clear();
-                streetData = defaultData;
+            if(confirm("Möchtest du deine selbst hinzugefügten Kalender löschen?")) {
+                localStorage.removeItem('gunnarsMuellDaten');
+                streetData = JSON.parse(JSON.stringify(defaultData));
                 updateDropdown();
             }
         }
@@ -142,7 +153,7 @@
             if (!events) return;
 
             const upcoming = events.filter(e => new Date(e.date) >= now).slice(0, 6);
-            if (upcoming.length === 0) { app.innerHTML = "<p>Keine Termine. Entspann dich!</p>"; return; }
+            if (upcoming.length === 0) { app.innerHTML = "<p>Keine Termine mehr für dieses Jahr!</p>"; return; }
 
             upcoming.forEach(e => {
                 const eventDate = new Date(e.date);
@@ -156,6 +167,7 @@
                 app.appendChild(card);
             });
         }
+
         updateDropdown();
     </script>
 </body>
