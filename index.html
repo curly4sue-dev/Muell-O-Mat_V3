@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gunnars Müll-O-Mat Deluxe</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #000 url('https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Gunnar_Hahn_IMG_0411.jpg/800px-Gunnar_Hahn_IMG_0411.jpg') no-repeat center center fixed; 
+            background-size: cover;
+            color: #eee; 
+            text-align: center; 
+            padding: 20px; 
+            margin: 0;
+            min-height: 100vh;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            z-index: -1;
+        }
+        .container { max-width: 450px; margin: auto; position: relative; }
+        .card { 
+            background: rgba(40, 40, 40, 0.85); 
+            backdrop-filter: blur(8px);
+            border-radius: 15px; 
+            padding: 20px; 
+            margin: 15px auto; 
+            border-left: 10px solid #555; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6); 
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: scale(1.03); }
+        .Restabfall { border-color: #777; }
+        .Bioabfall { border-color: #8b4513; }
+        .Altpapier { border-color: #007bff; }
+        .Wertstofftonne, .gelberSack { border-color: #ffd700; color: #ffd700; }
+        h1 { color: #4caf50; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); font-size: 2.2em; margin-bottom: 10px; }
+        select { 
+            background: #333; color: white; padding: 12px; border-radius: 8px; 
+            border: 1px solid #4caf50; font-size: 1em; width: 100%; margin-bottom: 10px; cursor: pointer;
+        }
+        .upload-area { margin-bottom: 25px; font-size: 0.85em; }
+        input[type="file"] { display: none; }
+        .custom-file-upload, .delete-btn { cursor: pointer; text-decoration: none; padding: 5px 10px; border-radius: 5px; transition: 0.3s; }
+        .custom-file-upload { color: #4caf50; border: 1px solid #4caf50; }
+        .custom-file-upload:hover { background: #4caf50; color: white; }
+        .delete-btn { color: #ff4444; border: 1px solid #ff4444; margin-left: 10px; }
+        .delete-btn:hover { background: #ff4444; color: white; }
+        .date { font-size: 1.3em; font-weight: bold; }
+        .days { font-size: 1em; opacity: 0.8; margin-top: 8px; }
+        .urgent { color: #ff4444; font-weight: bold; animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0.4; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gunnars Zentrale</h1>
+        <select id="streetSelect" onchange="saveSelection(); render()"></select>
+        <div class="upload-area">
+            <label class="custom-file-upload"><input type="file" id="fileInput" accept=".ics">+ Kalender</label>
+            <span class="delete-btn" onclick="clearData()">× Reset</span>
+        </div>
+        <div id="app">Lade deine Termine...</div>
+    </div>
+
+    <script>
+        const defaultData = {
+            "Niedersachsenstraße": [
+                { date: "2026-01-02", type: "Bioabfall" }, { date: "2026-01-07", type: "Restabfall" },
+                { date: "2026-01-14", type: "Bioabfall" }, { date: "2026-01-15", type: "Wertstofftonne" },
+                { date: "2026-01-20", type: "Altpapier" }, { date: "2026-01-21", type: "Restabfall" }
+            ]
+        };
+
+        let streetData = JSON.parse(localStorage.getItem('gunnarsMuellDaten')) || defaultData;
+        const select = document.getElementById('streetSelect');
+
+        function updateDropdown() {
+            const lastSelected = localStorage.getItem('lastStreet');
+            select.innerHTML = "";
+            Object.keys(streetData).forEach(street => {
+                const opt = document.createElement('option');
+                opt.value = street; opt.innerHTML = street;
+                select.appendChild(opt);
+            });
+            if (lastSelected && streetData[lastSelected]) select.value = lastSelected;
+            render();
+        }
+
+        function saveSelection() { localStorage.setItem('lastStreet', select.value); }
+
+        function clearData() {
+            if(confirm("Alles löschen, Gunnar? Dann sind deine Importe weg!")) {
+                localStorage.clear();
+                streetData = defaultData;
+                updateDropdown();
+            }
+        }
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const events = parseICS(e.target.result);
+                let name = file.name.replace(/\.ics$/i, '').replace(/^abfuhrtermine_/i, '').replace(/_/g, ' ');
+                name = name.charAt(0).toUpperCase() + name.slice(1);
+                streetData[name] = events;
+                localStorage.setItem('gunnarsMuellDaten', JSON.stringify(streetData));
+                localStorage.setItem('lastStreet', name);
+                updateDropdown();
+            };
+            reader.readAsText(file);
+        });
+
+        function parseICS(icsData) {
+            const events = [];
+            const lines = icsData.split(/\r?\n/);
+            let currentEvent = {};
+            lines.forEach(line => {
+                if (line.startsWith('BEGIN:VEVENT')) currentEvent = {};
+                else if (line.startsWith('DTSTART')) {
+                    const m = line.match(/\d{8}/);
+                    if (m) currentEvent.date = `${m[0].slice(0,4)}-${m[0].slice(4,6)}-${m[0].slice(6,8)}`;
+                }
+                else if (line.startsWith('SUMMARY:')) currentEvent.type = line.replace('SUMMARY:', '').trim();
+                else if (line.startsWith('END:VEVENT')) if (currentEvent.date) events.push(currentEvent);
+            });
+            return events.sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
+        function render() {
+            const events = streetData[select.value];
+            const now = new Date();
+            now.setHours(0,0,0,0);
+            const app = document.getElementById('app');
+            app.innerHTML = "";
+            if (!events) return;
+
+            const upcoming = events.filter(e => new Date(e.date) >= now).slice(0, 6);
+            if (upcoming.length === 0) { app.innerHTML = "<p>Keine Termine. Entspann dich!</p>"; return; }
+
+            upcoming.forEach(e => {
+                const eventDate = new Date(e.date);
+                const diffTime = Math.ceil((eventDate - now) / (1000 * 60 * 60 * 24));
+                let dayText = diffTime === 0 ? "HEUTE!" : (diffTime === 1 ? "Morgen" : `in ${diffTime} Tagen`);
+                const card = document.createElement('div');
+                card.className = `card ${e.type.replace(/\s/g, '')}`;
+                card.innerHTML = `<div class="date">${eventDate.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long' })}</div>
+                                  <div style="font-size: 1.6em; margin: 10px 0; font-weight: bold;">${e.type}</div>
+                                  <div class="days ${diffTime <= 1 ? 'urgent' : ''}">${dayText}</div>`;
+                app.appendChild(card);
+            });
+        }
+        updateDropdown();
+    </script>
+</body>
+</html>
